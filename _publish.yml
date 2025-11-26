@@ -1,4 +1,4 @@
 - source: artigo_analise.qmd
   netlify:
     - id: 4a75648d-49c5-48ae-96d5-72f7ba457721
-      url: https://bright-conkies-d81f4e.netlify.app
+      url: https://projetobemestar2025.netlify.app

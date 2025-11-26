@@ -26,7 +26,7 @@ Este artigo apresenta os resultados de uma pesquisa participativa realizada por 
 
 ## Introdução
 
-A saúde comunitária é reflexo de determinantes sociais e hábitos diários. Neste projeto, os alunos das turmas 711, 712 e 713 (com destaque para a 712, responsável por 45% das entrevistas) coletaram dados sobre suas famílias.
+A saúde comunitária é reflexo de determinantes sociais e hábitos diários. Neste projeto, os alunos das turmas 711, 712 e 713 coletaram dados sobre suas famílias.
 
 Este relatório analisa:
 
@@ -37,14 +37,13 @@ Este relatório analisa:
 
 ## Metodologia
 
-Esta pesquisa foi construída de forma participativa, com os próprios estudantes do 7º ano da NAVE Lúcio Thomé Guerra Feteira, em Cordeirinho, atuando como investigadores do cotidiano de suas famílias. As três turmas envolvidas (711, 712 e 713) utilizaram um formulário digital diferente para cada turma, criado no Google Forms pelo professor responsável. Antes, os estudantes haviam treinado as coletas entre si, em aula.
+Esta pesquisa foi construída de forma participativa, com os próprios estudantes do 7º ano da NAVE Lúcio Thomé Guerra Feteira, em Cordeirinho (na cidade de Maricá, estado do Rio de Janeiro), atuando como investigadores do cotidiano de suas famílias. As três turmas envolvidas (711, 712 e 713) utilizaram um formulário digital diferente para cada turma, criado no Google Forms pelo professor responsável. Antes, os estudantes haviam treinado as coletas entre si, em aula.
 
 Em sala de aula, o professor projetou na lousa digital o QR code e o link de cada formulário. A partir daí, cada estudante usou o próprio celular para acessar o formulário da sua turma e entrevistar um familiar (mãe, pai, avó, avô, tio, tia ou outro cuidador). As perguntas abordavam quem era o familiar (parentesco, gênero, raça/cor), quantas horas dormiu, como avaliava a qualidade do sono, quanto tempo ficava em telas por dia, se usava telas antes de dormir, humor e quantas vezes havia ido ao médico em 2025.
 
 As entrevistas foram anônimas: o formulário não pedia nome nem dados que permitissem identificar diretamente os participantes. Depois que todos responderam, os dados das três turmas foram organizados em planilhas, reunidos em um único arquivo e organizados em visualizações dos alunos e um artigo online (este) para que a comunidade escolar pudesse visualizar o retrato da saúde, do sono e do uso de telas entre os familiares dos estudantes.
 
 ![](desenho.png)
-
 
 ```{r}
 #| label: setup-geral
@@ -67,7 +66,7 @@ theme_set(
 )
 
 # Caminho padrão LOCAL do service_account.json
-default_sa_path <- "C:/Users/willi/Documents/R/entrevistas-familias-alunos-2025/estudo-familias-2025/service_account.json"
+default_sa_path <- "C:/Users/willi/Documents/R/estudo-familias-2025/service_account.json"
 
 # Autenticação flexível:
 # 1) GCP_SERVICE_ACCOUNT_JSON_PATH -> caminho do arquivo .json (uso local)
