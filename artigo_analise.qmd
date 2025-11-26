@@ -1,0 +1,443 @@
+---
+title: "Análise de Indicadores de Saúde e Bem-estar em Familiares de Estudantes do 7º Ano"
+subtitle: "Um estudo exploratório sobre sono, uso de telas e desigualdades raciais"
+author: "Estudantes do 7º Ano (Turmas 711, 712, 713) | orientação: professor William Melo"
+date: "2025-11-26"
+lang: pt-BR
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-title: "Índice"
+    number-sections: true
+    code-fold: true
+    code-tools: true
+fig-width: 9
+fig-height: 6
+execute:
+  warning: false
+  message: false
+  echo: false
+---
+
+## Resumo
+
+Este artigo apresenta os resultados de uma pesquisa participativa realizada por estudantes do 7º ano com 44 de seus familiares. O estudo mapeou indicadores de saúde (sono, consultas médicas), hábitos tecnológicos e bem-estar, com um recorte analítico sobre disparidades raciais. Os dados revelam que 80% dos participantes usam telas antes de dormir e apontam para desigualdades expressivas: enquanto 62% dos familiares brancos acessaram consultas médicas frequentemente (4+ vezes), apenas 43% dos familiares negros tiveram o mesmo acesso.
+
+## Introdução
+
+A saúde comunitária é reflexo de determinantes sociais e hábitos diários. Neste projeto, os alunos das turmas 711, 712 e 713 (com destaque para a 712, responsável por 45% das entrevistas) coletaram dados sobre suas famílias.
+
+Este relatório analisa:
+
+- **Perfil:** Quem são os entrevistados?  
+- **Hábitos:** Qualidade do sono e onipresença das telas.  
+- **Saúde Mental:** Ansiedade digital e humor.  
+- **Desigualdades:** Como raça/cor influencia o acesso à saúde e o descanso.
+
+## Metodologia
+
+Esta pesquisa foi construída de forma participativa, com os próprios estudantes do 7º ano da NAVE Lúcio Thomé Guerra Feteira, em Cordeirinho, atuando como investigadores do cotidiano de suas famílias. As três turmas envolvidas (711, 712 e 713) utilizaram um formulário digital diferente para cada turma, criado no Google Forms pelo professor responsável. Antes, os estudantes haviam treinado as coletas entre si, em aula.
+
+Em sala de aula, o professor projetou na lousa digital o QR code e o link de cada formulário. A partir daí, cada estudante usou o próprio celular para acessar o formulário da sua turma e entrevistar um familiar (mãe, pai, avó, avô, tio, tia ou outro cuidador). As perguntas abordavam quem era o familiar (parentesco, gênero, raça/cor), quantas horas dormiu, como avaliava a qualidade do sono, quanto tempo ficava em telas por dia, se usava telas antes de dormir, humor e quantas vezes havia ido ao médico em 2025.
+
+As entrevistas foram anônimas: o formulário não pedia nome nem dados que permitissem identificar diretamente os participantes. Depois que todos responderam, os dados das três turmas foram organizados em planilhas, reunidos em um único arquivo e organizados em visualizações dos alunos e um artigo online (este) para que a comunidade escolar pudesse visualizar o retrato da saúde, do sono e do uso de telas entre os familiares dos estudantes.
+
+```{mermaid}
+flowchart TD
+A["Planejamento com o professor"]
+B["Criação de 3 formulários no Google Forms\n(um para cada turma: 711, 712, 713)"]
+C["Geração de links e QR codes"]
+D["Projeção dos QR codes\nna lousa digital"]
+E["Estudantes escaneiam o QR code\ncom o celular"]
+F["Entrevista com um familiar\n(sono, telas, consultas médicas,\nraça/cor, gênero)"]
+G["Envio das respostas\npara o Google Forms"]
+H["Exportação das respostas\nem 3 planilhas (711, 712, 713)"]
+I["União das 3 planilhas\nem um único arquivo"]
+J["Organização em tabelas e gráficos\npara a comunidade escolar"]
+
+A --> B --> C --> D --> E --> F --> G --> H --> I --> J
+
+```
+
+```{r}
+#| label: setup-geral
+
+# Carregamento de Pacotes e Tema
+library(tidyverse)
+library(googlesheets4)
+library(janitor)
+library(scales)
+library(patchwork)
+library(viridis)
+
+theme_set(
+  theme_minimal() +
+    theme(
+      axis.text.x = element_text(angle = 45, hjust = 1),
+      plot.title = element_text(face = "bold", size = 12),
+      plot.subtitle = element_text(color = "gray30")
+    )
+)
+
+# Caminho padrão LOCAL do service_account.json
+default_sa_path <- "C:/Users/willi/Documents/R/entrevistas-familias-alunos-2025/artigo-entrevistas-indicadores-2025/service_account.json"
+
+# Autenticação flexível:
+# 1) GCP_SERVICE_ACCOUNT_JSON_PATH -> caminho do arquivo .json (uso local)
+# 2) GCP_SERVICE_ACCOUNT_JSON      -> conteúdo do json (uso Netlify)
+sa_path_env  <- Sys.getenv("GCP_SERVICE_ACCOUNT_JSON_PATH")
+sa_json_env  <- Sys.getenv("GCP_SERVICE_ACCOUNT_JSON")
+
+# Se a variável de ambiente não estiver setada, mas o arquivo local existir,
+# usamos o caminho padrão.
+if (!nzchar(sa_path_env) && file.exists(default_sa_path)) {
+  message("Usando caminho padrão local do service_account.json.")
+  sa_path_env <- default_sa_path
+}
+
+if (nzchar(sa_path_env) && file.exists(sa_path_env)) {
+  message("Autenticando com service account via caminho (PATH).")
+  gs4_auth(path = sa_path_env)
+} else if (nzchar(sa_json_env)) {
+  message("Autenticando com service account via JSON em variável de ambiente.")
+  sa_path <- tempfile(fileext = ".json")
+  writeLines(sa_json_env, sa_path)
+  gs4_auth(path = sa_path)
+} else {
+  message("Sem credenciais; tentando modo sem autenticação (planilhas públicas).")
+  gs4_deauth()
+}
+```
+
+```{r}
+#| label: importacao
+
+# URLs e Importação
+urls <- list(
+  t711 = "https://docs.google.com/spreadsheets/d/1dI40MWpoPPPskq3xIUomamzzl4e4IENg6ogaVj-G-h8/edit?usp=sharing",
+  t712 = "https://docs.google.com/spreadsheets/d/1k0L9xEG_IfMTtqtjCBZNwZAk-tKdcQrdHcmm9Esv4ts/edit?usp=sharing",
+  t713 = "https://docs.google.com/spreadsheets/d/1bU6AqbNMHdFwtvvrleAyQ5_xL_gT80LWnX0TbanlI6w/edit?usp=sharing"
+)
+
+ler_planilha <- function(url, turma) {
+  tryCatch({
+    message("Lendo planilha da turma: ", turma)
+    read_sheet(url) |>
+      mutate(Turma_Original = turma) |>
+      mutate(across(everything(), as.character))
+  }, error = function(e) {
+    message("Falha ao ler turma ", turma, ": ", e$message)
+    return(data.frame())
+  })
+}
+
+dados_brutos <- bind_rows(
+  ler_planilha(urls$t711, "711"),
+  ler_planilha(urls$t712, "712"),
+  ler_planilha(urls$t713, "713")
+)
+
+if (nrow(dados_brutos) == 0) {
+  stop("Nenhuma linha foi lida das planilhas. Verifique autenticação e compartilhamento (service account ou acesso público).")
+}
+```
+
+```{r}
+#| label: tratamento
+
+# Limpeza e Tipagem
+mapa_rotulos <- c(
+  "horas_sono" = "Quantas horas de sono você dormiu ontem?",
+  "tempo_tela" = "Costuma ficar quanto tempo usando telas por dia?",
+  "tela_antes_dormir" = "Costuma usar tela 1h antes de dormir?",
+  "dificil_parar_social" = "É difícil para você parar as redes sociais à noite?",
+  "consultas_2025" = "Consultas médicas em 2025",
+  "humor_ontem" = "Humor ontem (0–10)",
+  "qualidade_sono" = "Qualidade do sono"
+)
+
+dados_finais <- dados_brutos |>
+  select(
+    turma = matches("Turma$"),
+    parentesco = matches("Relação|parentesco"),
+    cor = matches("cor\\?"),
+    genero = matches("gênero\\?"),
+    horas_sono = matches("sono você dormiu"),
+    tempo_tela = matches("telas por dia"),
+    tela_antes_dormir = matches("antes de dormir"),
+    dificil_parar_social = matches("parar as redes"),
+    consultas_2025 = matches("Consultas médicas"),
+    humor_ontem = matches("Humor"),
+    qualidade_sono = matches("Qualidade do sono")
+  ) |>
+  mutate(
+    humor_ontem = as.numeric(humor_ontem),
+    horas_sono = factor(
+      horas_sono,
+      levels = c("1-3", "4-6", "7-8", "8+"),
+      ordered = TRUE
+    ),
+    tempo_tela = factor(
+      tempo_tela,
+      levels = c("<2h", "2–4h", "4–6h", "6h+"),
+      ordered = TRUE
+    ),
+    qualidade_sono = factor(
+      qualidade_sono,
+      levels = c("0 = ruim", "1 = regular", "2 = boa", "3 = ótima"),
+      ordered = TRUE
+    ),
+    consultas_2025 = factor(
+      consultas_2025,
+      levels = c("0", "1", "2", "3", "4+"),
+      ordered = TRUE
+    ),
+    genero = str_to_title(genero),
+    cor = str_to_title(cor),
+    tela_antes_dormir = str_to_lower(tela_antes_dormir),
+    dificil_parar_social = str_to_lower(dificil_parar_social),
+    raca = case_when(
+      str_detect(cor, "Pret|Pard") ~ "Negros",
+      TRUE ~ cor
+    )
+  )
+```
+
+```{r}
+#| label: funcoes-graficas
+#| echo: false
+
+# Função Univariada
+analisar_variavel <- function(var_nome, df) {
+  titulo <- mapa_rotulos[var_nome]
+  if (is.na(titulo)) titulo <- var_nome
+  
+  if (is.numeric(df[[var_nome]])) {
+    p1 <- ggplot(df, aes(x = .data[[var_nome]])) +
+      geom_histogram(fill = "steelblue", color = "white") +
+      labs(title = titulo)
+    
+    p2 <- ggplot(df, aes(x = "", y = .data[[var_nome]])) +
+      geom_boxplot(fill = "lightblue") +
+      coord_flip()
+    
+    print(p1 / p2 + plot_layout(heights = c(3, 1)))
+    
+  } else {
+    # garantir ordem do eixo x de acordo com os níveis do fator
+    if (is.factor(df[[var_nome]])) {
+      levels_ord <- levels(df[[var_nome]])
+    } else {
+      levels_ord <- unique(df[[var_nome]])
+    }
+    
+    tab <- df |>
+      count(.data[[var_nome]]) |>
+      mutate(
+        prop = n / sum(n),
+        label = percent(prop, accuracy = 1),
+        categoria = factor(.data[[var_nome]], levels = levels_ord)
+      )
+    
+    print(
+      ggplot(
+        tab,
+        aes(
+          x = categoria,
+          y = n,
+          fill = categoria
+        )
+      ) +
+        geom_col(show.legend = FALSE) +
+        geom_text(aes(label = label), vjust = -0.5) +
+        labs(
+          title = titulo,
+          x = "Categoria",
+          y = "Total"
+        ) +
+        scale_fill_viridis_d(option = "D")
+    )
+  }
+}
+
+# Função Bivariada por raça
+analisar_por_raca <- function(var_alvo, df) {
+  titulo <- mapa_rotulos[var_alvo]
+  if (is.na(titulo)) titulo <- var_alvo
+  
+  df_clean <- df |>
+    filter(!is.na(raca), !is.na(.data[[var_alvo]]))
+  
+  if (is.numeric(df_clean[[var_alvo]])) {
+    print(
+      ggplot(
+        df_clean,
+        aes(x = raca, y = .data[[var_alvo]], fill = raca)
+      ) +
+        geom_boxplot() +
+        labs(title = paste(titulo, "por Raça"))
+    )
+    
+  } else {
+    dados <- df_clean |>
+      group_by(raca, .data[[var_alvo]]) |>
+      summarise(n = n(), .groups = "drop_last") |>
+      mutate(
+        prop = n / sum(n),
+        label = paste0(percent(prop, accuracy = 1), "\n(n=", n, ")")
+      )
+    
+    print(
+      ggplot(
+        dados,
+        aes(
+          x = raca,
+          y = prop,
+          fill = .data[[var_alvo]]
+        )
+      ) +
+        geom_col(position = "fill") +
+        geom_text(
+          aes(label = label),
+          position = position_fill(vjust = 0.5),
+          color = "white",
+          fontface = "bold"
+        ) +
+        labs(
+          title = paste(titulo, "por Raça"),
+          y = "%"
+        ) +
+        scale_fill_viridis_d(option = "D")
+    )
+  }
+}
+```
+
+## Resultados: Perfil da Amostra
+
+A pesquisa contou com 44 respostas. O perfil predominante é feminino (64%), indicando que mães e avós são as principais interlocutoras nas questões de saúde escolar. Em relação à raça/cor, 68% dos entrevistados são Negros (Pretos + Pardos) e 30% são Brancos, refletindo a demografia dos pais entrevistados.
+
+```{r}
+#| label: resultado-perfil
+
+analisar_variavel("raca", dados_finais)
+analisar_variavel("genero", dados_finais)
+```
+
+## Saúde e Sono
+
+Os dados de sono mostram um padrão misto. Cerca de 36% dormem as recomendadas 7–8 horas. Porém, um grupo de risco considerável (34%) dorme apenas 4–6 horas.
+
+Curiosamente, a percepção de qualidade é majoritariamente positiva: 68% classificam o sono como "Boa" ou "Ótima".
+
+```{r}
+#| label: resultado-sono
+
+analisar_variavel("horas_sono", dados_finais)
+analisar_variavel("qualidade_sono", dados_finais)
+```
+
+## Tecnologia: Uso Massivo
+
+O indicador mais contundente da pesquisa é o uso noturno de telas: 80% dos familiares admitem usar celular ou TV até uma hora antes de dormir.
+
+O tempo de tela diário também é alto: cerca de 25% usam telas por mais de 6 horas/dia.
+
+```{r}
+#| label: resultado-tecnologia
+
+analisar_variavel("tempo_tela", dados_finais)
+analisar_variavel("tela_antes_dormir", dados_finais)
+```
+
+## Análise de Desigualdades Raciais
+
+Ao cruzar os dados por raça, surgem diferenças importantes que merecem atenção pedagógica.
+
+### 1. Desigualdade no Descanso
+
+Familiares negros dormem menos.
+
+* **4–6 horas de sono:** intervalo curto mais comum entre negros (aprox. 40%) do que entre brancos (23%).
+* **7–8 horas de sono:** intervalo ideal mais acessado por brancos (46%) do que por negros (30%).
+
+Isso sugere que a população negra dos responsáveis entrevistados pode estar submetida a jornadas de trabalho ou rotinas domésticas mais exaustivas.
+
+```{r}
+#| label: desigualdade-sono
+
+analisar_por_raca("horas_sono", dados_finais)
+```
+
+### 2. Acesso à Saúde
+
+A disparidade no acesso médico é a mais alarmante.
+
+* **Consultas frequentes (4+ no ano):** 62% dos brancos atingiram essa frequência, contra apenas 43% dos negros.
+
+Isso evidencia barreiras de acesso (financeiras, geográficas ou de tempo) que afetam desproporcionalmente as famílias negras.
+
+```{r}
+#| label: desigualdade-saude
+
+analisar_por_raca("consultas_2025", dados_finais)
+```
+
+### 3. Tecnologia e Ansiedade
+
+Embora o uso de telas antes de dormir seja alto para todos (inclusive ligeiramente maior entre brancos: 85% vs 77%), a percepção de dificuldade em parar o uso de redes sociais é maior entre os negros (20%) do que entre os brancos (8%).
+
+```{r}
+#| label: desigualdade-telas
+
+analisar_por_raca("tela_antes_dormir", dados_finais)
+analisar_por_raca("dificil_parar_social", dados_finais)
+```
+
+## Conclusão
+
+Os dados coletados pelos estudantes do 7º ano revelam uma comunidade altamente conectada, mas com hábitos de sono em risco, especialmente pelo uso de telas (80% de uso noturno). Mais profundamente, o estudo expôs desigualdades estruturais: dentre as entrevistadas, famílias negras dormem menos horas e vão menos ao médico do que famílias brancas.
+
+Estes achados reforçam a importância de trazer a discussão sobre determinantes sociais de saúde para a sala de aula, articulando ciência de dados, educação antirracista e participação ativa dos estudantes na produção de evidências sobre seus próprios territórios.
+
+## Créditos – Estudantes-pesquisadores
+
+A coleta das entrevistas com os familiares foi realizada pelos seguintes estudantes-pesquisadores, responsáveis por aplicar o formulário digital e registrar as respostas:
+
+* Aleannys Aderianny Morillo Linares (turma 712)
+* Ana Carolina Lima Tavares Nascimento
+* Ana Clara de Araujo (turma 713)
+* Arthur Barcelos Mariano (turma 712)
+* Arthur Benjamin Alves Ganime (turma 712)
+* Arthur Gabriel dos Santos Silva (turma 712)
+* Arthur Henrique Silva Januário (turma 711)
+* Arthur Miguel Ferreira da Conceição (turma 711)
+* Ayumi Marcelino de Vasconcelos (turma 713)
+* Bryan da Silva Nunes (turma 711)
+* Cleo Isis Creppi (turma 712)
+* Elias Gabriel Lopes dos Santos (turma 711)
+* Emily de Jesus Cunha (turma 713)
+* Gabriel Marins (turma 712)
+* Gustavo Balbino dos Santos (turma 712)
+* Iuri José Araújo (turma 713)
+* Jasmim Moura dos Santos (turma 713)
+* Kauany Barreto Ribeiro (turma 713)
+* Letícia Geovanna (turma 711)
+* Mariano Bezerra Guarany Marins (turma 713)
+* Maria Eduarda Potsch  (turma 712)
+* Maria Luiza Araújo Santos (turma 713)
+* Miguel Alves da Cunha (turma 712)
+* Mirella Correia Vital (turma 713)
+* Mirella (turma 712)
+* Myrella Correia Vital (turma 713)
+* Nathalia Marins (turma 712)
+* Nathan de Andrade Baptista (turma 712)
+* Pedro Lucas Souza (turma 712)
+* Pedro Rodrigo Alves (turma 713)
+* Robert Assis  (turma 713)
+* Ryanna Lima da Cunha (turma 713)
+* Sophia Vitória Joaquim (turma 713)
+* Valentina Vieira  (turma 711)
+* Yuri de Oliveira (turma 712)
+
